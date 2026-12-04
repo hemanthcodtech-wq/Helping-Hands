@@ -3,6 +3,8 @@ import { IdCard, Download, Loader2 } from "lucide-react"
 import FadeIn from "../../components/Common/FadeIn"
 import html2canvas from "html2canvas"
 import jsPDF from "jspdf"
+import { useApp } from "../../context/AppContext"
+import { getActiveLogo, handleLogoError } from "../../lib/logo"
 
 export default function CoordinatorIDCard() {
   const [coord, setCoord] = useState(null)
@@ -31,9 +33,10 @@ export default function CoordinatorIDCard() {
     if(localSettings) setSettings(JSON.parse(localSettings))
   }, [])
 
+  const { globalSettings } = useApp()
   if (!coord) return <p className="text-sm text-muted-foreground">Loading...</p>
 
-  const activeLogo = settings.headerLogoUrl || "https://res.cloudinary.com/dwmjz9csc/image/upload/v1786889497/9ec8064b-61d9-4e70-897d-4790e9ea2cdf-removebg-preview_ogtw6d.png?notaint=1"
+  const activeLogo = getActiveLogo(globalSettings?.headerLogoUrl || settings.headerLogoUrl, { corsSafe: true })
 
   const handleDownload = async () => {
     if (!cardRef.current || !coord) return
@@ -90,7 +93,7 @@ export default function CoordinatorIDCard() {
           </div>
           
           <div className="mt-4 mb-4 flex flex-col items-center">
-            <img src={activeLogo} crossOrigin="anonymous" alt="Logo" className="h-12 object-contain mb-2" />
+            <img src={activeLogo} onError={(e) => handleLogoError(e, { corsSafe: true })} crossOrigin="anonymous" alt="Logo" className="h-12 object-contain mb-2" />
             <h1 className="text-lg font-black text-center leading-tight" style={{ color: "#1f2937" }}>{settings.siteTitle || "HELPING HANDS"}</h1>
             <h2 className="text-[10px] font-bold text-center tracking-widest uppercase" style={{ color: "#0d9488" }}>Foundation</h2>
           </div>

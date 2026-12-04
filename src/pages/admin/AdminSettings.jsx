@@ -1,11 +1,58 @@
-import { useState, useEffect, useRef } from "react"
-import { Settings, Globe, ShieldCheck, Link2, Smartphone, MapPin, Image as ImageIcon, Save, CheckCircle2, Lock } from "lucide-react"
+import { useState, useEffect } from "react"
+import { Settings, Globe, ShieldCheck, Link2, Smartphone, MapPin, Image as ImageIcon, Save, CheckCircle2, Lock, AlertCircle, RotateCcw } from "lucide-react"
+import API_BASE from "../../lib/api"
+import { useApp } from "../../context/AppContext"
+import { DEFAULT_LOGO_URL } from "../../lib/logo"
+
+const EMPTY_FILES = {
+  headerLogo: null,
+  footerLogo: null,
+  favicon: null,
+  pwaIcon: null
+}
+
+const BRANDING_ASSETS = [
+  {
+    field: "headerLogo",
+    urlKey: "headerLogoUrl",
+    label: "Header Logo",
+    accept: "image/*",
+    boxClass: "h-24 w-48 rounded-2xl bg-gray-50",
+    emptyTextClass: "text-text-light",
+    emptyLabel: "Using Default Logo",
+    supportsDefaultFallback: true
+  },
+  {
+    field: "footerLogo",
+    urlKey: "footerLogoUrl",
+    label: "Footer Logo",
+    accept: "image/*",
+    boxClass: "h-24 w-48 rounded-2xl bg-teal-dark",
+    emptyTextClass: "text-white/70",
+    emptyLabel: "Using Default Logo",
+    supportsDefaultFallback: true
+  },
+  {
+    field: "favicon",
+    urlKey: "faviconUrl",
+    label: "Favicon (16x16 / 32x32)",
+    accept: ".ico,.png,.svg",
+    boxClass: "size-16 rounded-xl bg-gray-50",
+    emptyTextClass: "text-text-light",
+    emptyLabel: "None",
+    supportsDefaultFallback: false
+  }
+]
 
 export default function AdminSettings() {
+  const { updateGlobalSettings } = useApp() || {}
   const [activeTab, setActiveTab] = useState("general")
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [error, setError] = useState("")
+  const [brokenPreviews, setBrokenPreviews] = useState({})
+  const [fileInputKey, setFileInputKey] = useState(0)
   
   const [settings, setSettings] = useState({
     siteTitle: "",
@@ -64,12 +111,7 @@ export default function AdminSettings() {
     coordReviewVolunteers: false
   })
 
-  const [files, setFiles] = useState({
-    headerLogo: null,
-    footerLogo: null,
-    favicon: null,
-    pwaIcon: null
-  })
+  const [files, setFiles] = useState(EMPTY_FILES)
 
   const [previews, setPreviews] = useState({
     headerLogo: "",
@@ -82,21 +124,25 @@ export default function AdminSettings() {
     fetchSettings()
   }, [])
 
+  const syncPreviewsFromSettings = (s) => ({
+    headerLogo: s.headerLogoUrl || "",
+    footerLogo: s.footerLogoUrl || "",
+    favicon: s.faviconUrl || "",
+    pwaIcon: s.pwaIconUrl || ""
+  })
+
   const fetchSettings = async () => {
     try {
-      const res = await fetch("https://helpinghandsbe.vercel.app/api/settings")
+      const res = await fetch(`${API_BASE}/api/settings`)
       const data = await res.json()
       if (data.success && data.settings) {
-        setSettings({ ...settings, ...data.settings })
-        setPreviews({
-          headerLogo: data.settings.headerLogoUrl || "",
-          footerLogo: data.settings.footerLogoUrl || "",
-          favicon: data.settings.faviconUrl || "",
-          pwaIcon: data.settings.pwaIconUrl || ""
-        })
+        setSettings((prev) => ({ ...prev, ...data.settings }))
+        setPreviews(syncPreviewsFromSettings(data.settings))
+        setBrokenPreviews({})
       }
     } catch (err) {
       console.error(err)
+      setError("Failed to load site settings.")
     } finally {
       setLoading(false)
     }
@@ -114,39 +160,64 @@ export default function AdminSettings() {
     const file = e.target.files[0]
     if (file) {
       setFiles((prev) => ({ ...prev, [field]: file }))
+      setBrokenPreviews((prev) => ({ ...prev, [field]: "" }))
       const reader = new FileReader()
       reader.onloadend = () => setPreviews((prev) => ({ ...prev, [field]: reader.result }))
       reader.readAsDataURL(file)
     }
   }
 
+  const handleAssetUrlChange = (field, urlKey, value) => {
+    setSettings((prev) => ({ ...prev, [urlKey]: value }))
+    setPreviews((prev) => ({ ...prev, [field]: value }))
+    setFiles((prev) => ({ ...prev, [field]: null }))
+    setBrokenPreviews((prev) => ({ ...prev, [field]: "" }))
+  }
+
+  const handleResetAsset = (field, urlKey) => {
+    setSettings((prev) => ({ ...prev, [urlKey]: "" }))
+    setPreviews((prev) => ({ ...prev, [field]: "" }))
+    setFiles((prev) => ({ ...prev, [field]: null }))
+    setBrokenPreviews((prev) => ({ ...prev, [field]: "" }))
+    setFileInputKey((prev) => prev + 1)
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     setSaving(true)
     setSuccess(false)
-    
+    setError("")
+
     try {
       const formData = new FormData()
       formData.append("settingsData", JSON.stringify(settings))
-      
+
       if (files.headerLogo) formData.append("headerLogo", files.headerLogo)
       if (files.footerLogo) formData.append("footerLogo", files.footerLogo)
       if (files.favicon) formData.append("favicon", files.favicon)
       if (files.pwaIcon) formData.append("pwaIcon", files.pwaIcon)
 
-      const res = await fetch("https://helpinghandsbe.vercel.app/api/settings", {
+      const res = await fetch(`${API_BASE}/api/settings`, {
         method: "PUT",
         body: formData,
       })
-      
+
       const data = await res.json()
-      if (data.success) {
-        setSettings({ ...settings, ...data.settings })
-        setSuccess(true)
-        setTimeout(() => setSuccess(false), 3000)
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Failed to update settings")
       }
+
+      setSettings((prev) => ({ ...prev, ...data.settings }))
+      setPreviews(syncPreviewsFromSettings(data.settings))
+      setFiles(EMPTY_FILES)
+      setBrokenPreviews({})
+      setFileInputKey((prev) => prev + 1)
+      updateGlobalSettings?.(data.settings)
+      setSuccess(true)
+      setTimeout(() => setSuccess(false), 3000)
     } catch (err) {
       console.error(err)
+      setError(err.message || "Failed to save settings. Please try again.")
     } finally {
       setSaving(false)
     }
@@ -192,6 +263,13 @@ export default function AdminSettings() {
           )}
         </button>
       </div>
+
+      {error && (
+        <div className="mb-6 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          <AlertCircle className="size-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
       <div className="flex flex-col gap-6 lg:flex-row">
         {/* Sidebar Tabs */}
@@ -395,9 +473,34 @@ export default function AdminSettings() {
                   </div>
                   <div>
                     <label className="mb-1.5 block text-xs font-bold text-primary">PWA App Launcher Icon (512x512 recommended)</label>
-                    <div className="flex items-end gap-4">
-                      {previews.pwaIcon && <img src={previews.pwaIcon} alt="PWA Icon" className="size-16 rounded-2xl border border-border object-contain p-1 shadow-sm" />}
-                      <input type="file" accept="image/png,image/jpeg" onChange={(e) => handleFileChange(e, "pwaIcon")} className="flex-1 rounded-xl border border-border bg-background px-4 py-2 text-sm" />
+                    <div className="flex flex-col gap-3">
+                      <div className="flex items-end gap-4">
+                        {previews.pwaIcon && brokenPreviews.pwaIcon !== previews.pwaIcon ? (
+                          <img
+                            src={previews.pwaIcon}
+                            alt="PWA Icon"
+                            onError={() => setBrokenPreviews((prev) => ({ ...prev, pwaIcon: previews.pwaIcon }))}
+                            className="size-16 rounded-2xl border border-border object-contain p-1 shadow-sm"
+                          />
+                        ) : previews.pwaIcon ? (
+                          <div className="flex size-16 items-center justify-center rounded-2xl border border-amber-300 bg-amber-50 p-1 text-center text-[10px] font-semibold text-amber-800">
+                            Broken URL
+                          </div>
+                        ) : null}
+                        <input key={`pwaIcon-${fileInputKey}`} type="file" accept="image/png,image/jpeg" onChange={(e) => handleFileChange(e, "pwaIcon")} className="flex-1 rounded-xl border border-border bg-background px-4 py-2 text-sm" />
+                        {(previews.pwaIcon || settings.pwaIconUrl) && (
+                          <button type="button" onClick={() => handleResetAsset("pwaIcon", "pwaIconUrl")} className="inline-flex items-center gap-1 rounded-xl border border-border px-3 py-2 text-xs font-semibold text-text-light hover:bg-background hover:text-primary">
+                            <RotateCcw className="size-3.5" /> Clear
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        value={settings.pwaIconUrl || ""}
+                        onChange={(e) => handleAssetUrlChange("pwaIcon", "pwaIconUrl", e.target.value)}
+                        placeholder="https://... or leave blank"
+                        className="w-full rounded-xl border border-border bg-background px-4 py-2 text-xs text-text-light focus:border-teal focus:outline-none"
+                      />
                     </div>
                   </div>
                 </div>
@@ -409,33 +512,66 @@ export default function AdminSettings() {
               <div className="animate-in fade-in slide-in-from-bottom-2">
                 <h2 className="mb-6 border-b border-border pb-3 text-xl font-bold text-primary">Branding Assets</h2>
                 <div className="grid gap-8 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-3 block text-xs font-bold text-primary">Header Logo</label>
-                    <div className="flex flex-col items-start gap-4">
-                      <div className="flex h-24 w-48 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-border bg-gray-50">
-                        {previews.headerLogo ? <img src={previews.headerLogo} alt="Header Logo" className="h-full w-full object-contain p-2" /> : <span className="text-xs text-text-light">No Logo</span>}
+                  {BRANDING_ASSETS.map(({ field, urlKey, label, accept, boxClass, emptyTextClass, emptyLabel, supportsDefaultFallback }) => {
+                    const previewUrl = previews[field]
+                    const isBroken = Boolean(previewUrl && brokenPreviews[field] === previewUrl)
+                    const displaySrc = previewUrl && !isBroken ? previewUrl : (supportsDefaultFallback ? DEFAULT_LOGO_URL : "")
+
+                    return (
+                      <div key={field}>
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <label className="block text-xs font-bold text-primary">{label}</label>
+                          {(previewUrl || settings[urlKey]) && (
+                            <button
+                              type="button"
+                              onClick={() => handleResetAsset(field, urlKey)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-[11px] font-semibold text-text-light transition hover:bg-background hover:text-primary"
+                            >
+                              <RotateCcw className="size-3" />
+                              {supportsDefaultFallback ? "Use Default" : "Clear"}
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex flex-col items-start gap-3">
+                          <div className={`flex items-center justify-center overflow-hidden border-2 border-dashed border-border ${boxClass}`}>
+                            {displaySrc ? (
+                              <img
+                                src={displaySrc}
+                                alt={label}
+                                onError={() => {
+                                  if (previewUrl && !isBroken) {
+                                    setBrokenPreviews((prev) => ({ ...prev, [field]: previewUrl }))
+                                  }
+                                }}
+                                className="h-full w-full object-contain p-2"
+                              />
+                            ) : (
+                              <span className={`text-xs ${emptyTextClass}`}>{emptyLabel}</span>
+                            )}
+                          </div>
+                          {isBroken && (
+                            <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-800">
+                              Saved image URL failed to load (<code className="font-mono">{previewUrl}</code>). Upload a new file, paste a valid URL, or click {supportsDefaultFallback ? "Use Default" : "Clear"} and Save.
+                            </p>
+                          )}
+                          <input
+                            key={`${field}-${fileInputKey}`}
+                            type="file"
+                            accept={accept}
+                            onChange={(e) => handleFileChange(e, field)}
+                            className="w-full text-sm"
+                          />
+                          <input
+                            type="text"
+                            value={settings[urlKey] || ""}
+                            onChange={(e) => handleAssetUrlChange(field, urlKey, e.target.value)}
+                            placeholder={supportsDefaultFallback ? "Leave blank for default logo, or paste image URL" : "Paste image URL or upload file"}
+                            className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-text-light focus:border-teal focus:outline-none"
+                          />
+                        </div>
                       </div>
-                      <input type="file" accept="image/*" onChange={(e) => handleFileChange(e, "headerLogo")} className="w-full text-sm" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="mb-3 block text-xs font-bold text-primary">Footer Logo</label>
-                    <div className="flex flex-col items-start gap-4">
-                      <div className="flex h-24 w-48 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-border bg-teal-dark">
-                        {previews.footerLogo ? <img src={previews.footerLogo} alt="Footer Logo" className="h-full w-full object-contain p-2" /> : <span className="text-xs text-white/50">No Logo</span>}
-                      </div>
-                      <input type="file" accept="image/*" onChange={(e) => handleFileChange(e, "footerLogo")} className="w-full text-sm" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="mb-3 block text-xs font-bold text-primary">Favicon (16x16 / 32x32)</label>
-                    <div className="flex flex-col items-start gap-4">
-                      <div className="flex size-16 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-border bg-gray-50">
-                        {previews.favicon ? <img src={previews.favicon} alt="Favicon" className="size-full object-contain p-1" /> : <span className="text-xs text-text-light">None</span>}
-                      </div>
-                      <input type="file" accept=".ico,.png,.svg" onChange={(e) => handleFileChange(e, "favicon")} className="w-full text-sm" />
-                    </div>
-                  </div>
+                    )
+                  })}
                 </div>
               </div>
             )}

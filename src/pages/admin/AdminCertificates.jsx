@@ -4,6 +4,7 @@ import FadeIn from "../../components/Common/FadeIn"
 import { jsPDF } from "jspdf"
 import html2canvas from "html2canvas"
 import { useApp } from "../../context/AppContext"
+import { getActiveLogo, handleLogoError } from "../../lib/logo"
 import ReactQuill from "react-quill-new"
 import "react-quill-new/dist/quill.snow.css"
 
@@ -61,7 +62,7 @@ export default function AdminCertificates() {
   const { globalSettings } = useApp()
   
   const s = globalSettings || {}
-  const activeLogo = s.headerLogoUrl || "https://res.cloudinary.com/dwmjz9csc/image/upload/v1786889497/9ec8064b-61d9-4e70-897d-4790e9ea2cdf-removebg-preview_ogtw6d.png?notaint=1"
+  const activeLogo = getActiveLogo(s.headerLogoUrl, { corsSafe: true })
   const siteTitle = s.siteTitle || "Helping Hands Foundation"
 
   const selectedType = CERTIFICATE_TYPES.find((t) => t.id === type)
@@ -295,7 +296,7 @@ export default function AdminCertificates() {
 
                   {/* Header */}
                   <div className="flex items-center justify-center mb-4">
-                    <img src={activeLogo} crossOrigin="anonymous" alt="Logo" className="h-20 object-contain" />
+                    <img src={activeLogo} onError={(e) => handleLogoError(e, { corsSafe: true })} crossOrigin="anonymous" alt="Logo" className="h-20 object-contain" />
                   </div>
 
                   <h2 className="text-5xl italic mb-4" style={{ color: "#1f2937", fontFamily: "'Playfair Display', serif", fontWeight: 700 }}>{selectedType.title}</h2>
@@ -358,59 +359,130 @@ export default function AdminCertificates() {
               <div
                 id="certificate-download-target"
                 ref={certificateRef}
-                className="relative text-left"
-                style={{ width: "794px", height: "1123px", padding: "80px", backgroundColor: "#ffffff", color: "#1f2937", fontFamily: "'Poppins', sans-serif" }} // A4 Portrait at 96 DPI
+                className="relative flex flex-col justify-between text-left"
+                style={{ width: "794px", height: "1123px", padding: "28px 34px", backgroundColor: "#ffffff", color: "#1f2937", fontFamily: "'Poppins', sans-serif", border: "2px solid #1F6A3B" }}
               >
-                <div className="flex items-center justify-between border-b-4 border-[#087884] pb-6 mb-10">
-                  <div className="flex items-center gap-4">
-                    <img src={activeLogo} crossOrigin="anonymous" alt="Logo" className="w-16 h-16 object-contain" />
-                    <div>
-                      <h1 className="text-2xl font-extrabold text-[#087884] uppercase tracking-widest">{siteTitle}</h1>
-                      <p className="text-[10px] font-bold" style={{ color: "#6b7280" }}>Head office: H.No: 4/211/2, SHAKTHI GUDI, ADONI 518301, ADONI MANDAL, KURNOOL DISTRICT, A.P.</p>
-                      <p className="text-[10px] font-bold" style={{ color: "#6b7280" }}>Working present: H.No: 4-187/4, AMBABHAVANI PET, GOWLI PET, ADONI 518301, ADONI MANDAL, KURNOOL DISTRICT, A.P.</p>
-                      <p className="text-[10px] font-bold" style={{ color: "#6b7280" }}>{s.contactEmail || "helpinghandsffoundation@gmail.com"} | +91 77993 73766 | WhatsApp: +91 70934 26966</p>
+                <div>
+                  {/* Header */}
+                  <div className="flex items-center gap-4 pb-3" style={{ borderBottom: "2.5px solid #1F6A3B" }}>
+                    <img src={activeLogo} onError={(e) => handleLogoError(e, { corsSafe: true })} crossOrigin="anonymous" alt="Logo" className="h-20 w-20 shrink-0 object-contain" />
+                    <div className="flex-1">
+                      <h1 className="text-[22px] font-extrabold uppercase tracking-wide" style={{ color: "#10325A" }}>{siteTitle}</h1>
+                      <p className="text-[11px] font-semibold" style={{ color: "#1F6A3B" }}>Together We Help &nbsp;|&nbsp; Together We Heal &nbsp;|&nbsp; Together We Hope</p>
+                      <p className="mt-1 text-[10px] leading-snug" style={{ color: "#4b5563" }}>
+                        H.No: 4-187/4, Ambabhavani Pet, Gowli Pet, Adoni - 518301<br />
+                        Adoni Mandal, Kurnool District, Andhra Pradesh<br />
+                        Mobile: 7799373766 &nbsp;|&nbsp; {s.contactEmail || "helpinghandsffoundation@gmail.com"}
+                      </p>
+                      <p className="mt-0.5 text-[10px] font-bold" style={{ color: "#10325A" }}>NGO ID: AP/00059166</p>
                     </div>
                   </div>
-                </div>
 
-                {/* Letter Content */}
-                <div className="text-[15px] leading-relaxed">
-                  <p className="mb-8 font-bold" style={{ color: "#4b5563" }}>
-                    Date: {form.date ? new Date(form.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : "[Date]"}
-                  </p>
+                  {/* Title Banner */}
+                  <div className="my-3 rounded-md py-2 text-center" style={{ backgroundColor: "#10325A" }}>
+                    <h2 className="text-[16px] font-extrabold tracking-widest text-white">APPOINTMENT LETTER</h2>
+                  </div>
 
-                  <p className="mb-4">To,</p>
-                  <h3 className="text-xl font-bold mb-8" style={{ color: "#111827" }}>{form.recipientName || "[Recipient Name]"}</h3>
+                  {/* Ref No & Date */}
+                  <div className="mb-3 flex items-center justify-between text-[11px] font-bold" style={{ color: "#10325A" }}>
+                    <span>Ref. No.: HHF/VOL/{form.date ? form.date.substring(0, 4) : new Date().getFullYear()}/______</span>
+                    <span>Date: {form.date ? new Date(form.date).toLocaleDateString("en-IN") : "__ / __ / 2026"}</span>
+                  </div>
 
-                  <h4 className="text-lg font-bold text-[#087884] mb-6 border-b pb-2" style={{ borderColor: "#e5e7eb" }}>
-                    Subject: Letter of Appointment - {form.description || "[Position Title]"}
-                  </h4>
+                  {/* To */}
+                  <div className="mb-3 text-[11px] leading-snug" style={{ color: "#374151" }}>
+                    <p className="font-bold" style={{ color: "#10325A" }}>To,</p>
+                    <p className="font-bold text-[12px]" style={{ color: "#111827" }}>{form.recipientName || "[Volunteer Full Name]"}</p>
+                  </div>
 
-                  <p className="mb-6">Dear {form.recipientName || "[Name]"},</p>
+                  {/* Subject */}
+                  <div className="mb-3 rounded px-3 py-1.5 text-[11px] font-bold" style={{ backgroundColor: "#E9F3EC", color: "#10325A" }}>
+                    Subject: Appointment as {form.description || "Volunteer"} - Voluntary Service (Without Remuneration)
+                  </div>
 
-                  <div 
-                    className="mb-6 quill-content-preview"
-                    dangerouslySetInnerHTML={{ 
+                  {/* Salutation & Body */}
+                  <p className="mb-2 text-[11px] font-semibold" style={{ color: "#111827" }}>Dear {form.recipientName || "[Volunteer Name]"},</p>
+                  <div
+                    className="mb-3 text-[10.5px] leading-relaxed quill-content-preview"
+                    style={{ color: "#374151" }}
+                    dangerouslySetInnerHTML={{
                       __html: form.letterContent
-                        .replace(/\[Position Title\]/g, `<strong>${form.description || "[Position Title]"}</strong>`)
+                        .replace(/\[Position Title\]/g, `<strong>${form.description || "Volunteer"}</strong>`)
                         .replace(/\[Site Title\]/g, siteTitle)
-                    }} 
+                    }}
                   />
 
-                  <p className="mb-10">Sincerely,</p>
-
-                  <div style={{ width: "192px" }}>
-                    <div style={{ height: "64px", paddingTop: "20px", paddingBottom: "4px" }}>
-                       <span className="text-4xl ml-4" style={{ color: "#1f2937", fontFamily: "'Dancing Script', cursive", fontWeight: 700 }}>{s.authorizedSignatoryName ? s.authorizedSignatoryName.split(' ')[0] : "Director"}</span>
+                  {/* Details of Appointment */}
+                  <div className="mb-3 overflow-hidden rounded border" style={{ borderColor: "#d1d5db" }}>
+                    <div className="px-3 py-1.5 text-[11px] font-extrabold tracking-wide text-white" style={{ backgroundColor: "#10325A" }}>
+                      DETAILS OF APPOINTMENT
                     </div>
-                    <div style={{ width: "100%", height: "1px", backgroundColor: "#9ca3af", marginBottom: "8px" }}></div>
-                    <p className="font-bold" style={{ color: "#111827" }}>{s.authorizedSignatoryName || "Executive Director"}</p>
-                    <p className="text-sm" style={{ color: "#6b7280" }}>{siteTitle}</p>
+                    <table className="w-full text-[10px]">
+                      <tbody>
+                        {[
+                          ["Name", form.recipientName || "[Volunteer Full Name]"],
+                          ["Designation", form.description || "Volunteer"],
+                          ["Start Date", form.date ? new Date(form.date).toLocaleDateString("en-IN") : "[Start Date]"],
+                          ["Duration", "One (1) Year"],
+                          ["Areas of Service", "Social Welfare / Education / Health / Environment / Community Development"],
+                          ["Nature of Association", "Voluntary service - no salary, honorarium or financial benefit"],
+                        ].map(([k, v], idx) => (
+                          <tr key={k} style={{ backgroundColor: idx % 2 === 0 ? "#F9FAFB" : "#F3F4F6" }}>
+                            <td className="w-44 px-3 py-1 font-bold" style={{ color: "#10325A" }}>{k}</td>
+                            <td className="px-3 py-1" style={{ color: "#374151" }}>{v}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Terms & Conditions */}
+                  <div className="mb-2 overflow-hidden rounded border" style={{ borderColor: "#d1d5db" }}>
+                    <div className="px-3 py-1.5 text-[11px] font-extrabold tracking-wide text-white" style={{ backgroundColor: "#10325A" }}>
+                      TERMS &amp; CONDITIONS
+                    </div>
+                    <ol className="list-decimal space-y-0.5 px-6 py-2 text-[9.5px] leading-snug" style={{ color: "#374151" }}>
+                      <li>You shall perform your volunteer duties willingly and without expectation of remuneration or financial benefit.</li>
+                      <li>You are expected to follow the Foundation&apos;s rules, policies, instructions and code of conduct while participating in its activities.</li>
+                      <li>You shall maintain confidentiality of non-public information, records and personal details accessed during your association.</li>
+                      <li>You may be assigned to suitable programmes, projects or activities according to the Foundation&apos;s requirements and your availability.</li>
+                      <li>You shall act respectfully, responsibly and in the best interests of the beneficiaries and the Foundation.</li>
+                      <li>The Foundation may discontinue this voluntary association at any time, where necessary, by communicating its decision to you.</li>
+                      <li>This appointment does not create an employer-employee relationship and does not guarantee future paid employment.</li>
+                    </ol>
                   </div>
                 </div>
-                
-                {/* Footer */}
-                <div className="absolute bottom-0 left-0 right-0 h-4 bg-[#087884]"></div>
+
+                {/* Footer: Closing, Stamp & Signatory */}
+                <div className="mt-2 flex items-end justify-between gap-4 pt-2">
+                  <div className="max-w-[380px] text-[10px] leading-relaxed" style={{ color: "#374151" }}>
+                    <p>We sincerely thank you for choosing to contribute your time and effort towards a better and more inclusive society. We wish you a meaningful and rewarding volunteering experience with {siteTitle}.</p>
+                    <p className="mt-2 font-bold text-[11px]" style={{ color: "#10325A" }}>With regards,</p>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    {/* Circular ADONI Stamp */}
+                    <svg width="68" height="68" viewBox="0 0 100 100" className="shrink-0">
+                      <circle cx="50" cy="50" r="45" fill="none" stroke="#1F4E8C" strokeWidth="2.5" />
+                      <circle cx="50" cy="50" r="36" fill="none" stroke="#1F4E8C" strokeWidth="1" />
+                      <text x="50" y="30" textAnchor="middle" fill="#1F4E8C" fontSize="6.5" fontWeight="bold">HELPING HANDS</text>
+                      <text x="50" y="38" textAnchor="middle" fill="#1F4E8C" fontSize="6.5" fontWeight="bold">FOUNDATION</text>
+                      <text x="50" y="55" textAnchor="middle" fill="#1F4E8C" fontSize="13" fontWeight="bold">ADONI</text>
+                      <text x="50" y="72" textAnchor="middle" fill="#1F4E8C" fontSize="5.5" fontWeight="bold">518301-KURNOOL</text>
+                      <text x="50" y="79" textAnchor="middle" fill="#1F4E8C" fontSize="5.5" fontWeight="bold">DIST-A.P.</text>
+                    </svg>
+
+                    <div className="w-44 text-center">
+                      <div className="pb-0.5 text-xl" style={{ color: "#1F4E8C", fontFamily: "'Dancing Script', cursive", fontWeight: 700 }}>
+                        {s.authorizedSignatoryName || "A M Praveen Kumar"}
+                      </div>
+                      <div className="mb-1 h-[1px] w-full" style={{ backgroundColor: "#9ca3af" }}></div>
+                      <p className="text-[11px] font-extrabold uppercase" style={{ color: "#10325A" }}>{s.authorizedSignatoryName || "A M PRAVEEN KUMAR"}</p>
+                      <p className="text-[9.5px]" style={{ color: "#4b5563" }}>{s.authorizedSignatoryTitle || "Founder & President"}</p>
+                      <p className="text-[9.5px]" style={{ color: "#4b5563" }}>{siteTitle}</p>
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
           </div>

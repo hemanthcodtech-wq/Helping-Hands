@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react"
-import { Download, Search, X } from "lucide-react"
+import { Download, Search, X, FileText } from "lucide-react"
+import { jsPDF } from "jspdf"
 import FadeIn from "../../components/Common/FadeIn"
+import API_BASE from "../../lib/api"
+import { DEFAULT_LOGO_URL } from "../../lib/logo"
 
 export default function AdminDonors() {
   const [donors, setDonors] = useState([])
@@ -12,7 +15,7 @@ export default function AdminDonors() {
   useEffect(() => {
     const fetchDonors = async () => {
       try {
-        const response = await fetch("https://helpinghandsbe.vercel.app/api/donations/all")
+        const response = await fetch(`${API_BASE}/api/donations/all`)
         const data = await response.json()
         if (data.success) {
           setDonors(data.donations)
@@ -31,6 +34,266 @@ export default function AdminDonors() {
     const matchFilter = filter === "all" || d.status === filter
     return matchSearch && matchFilter
   })
+
+  const handleDownloadReceipt = async (e, donor) => {
+    e?.stopPropagation()
+    const safeTxn = String(donor.txn_id || donor.id).replace(/[^a-zA-Z0-9_-]/g, "_")
+    const filename = `Donation_Receipt_${safeTxn}.pdf`
+
+    try {
+      const res = await fetch(`${API_BASE}/api/donations/${donor.id}/receipt`)
+      if (res.ok) {
+        const blob = await res.blob()
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement("a")
+        a.href = url
+        a.download = filename
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        URL.revokeObjectURL(url)
+        return
+      }
+    } catch {
+      // Fall back to client-side PDF if backend endpoint is unavailable
+    }
+
+    const pdf = new jsPDF({ unit: "pt", format: "a4" })
+    const pageW = pdf.internal.pageSize.getWidth()
+    const pageH = pdf.internal.pageSize.getHeight()
+    const outerX = 24
+    const outerY = 22
+    const outerW = pageW - 48
+    const outerH = pageH - 44
+
+    pdf.setDrawColor(197, 155, 39)
+    pdf.setLineWidth(1.5)
+    pdf.roundedRect(outerX, outerY, outerW, outerH, 10, 10, "S")
+
+    pdf.setFillColor(31, 106, 59)
+    pdf.roundedRect(outerX + 1, outerY + 1, outerW - 2, 18, 9, 9, "F")
+    pdf.rect(outerX + 1, outerY + 10, outerW - 2, 9, "F")
+
+    // Load logo on left
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const image = new Image()
+        image.crossOrigin = "anonymous"
+        image.onload = () => resolve(image)
+        image.onerror = reject
+        image.src = `${DEFAULT_LOGO_URL}?notaint=1`
+      })
+      const canvas = document.createElement("canvas")
+      canvas.width = img.naturalWidth || 256
+      canvas.height = img.naturalHeight || 256
+      canvas.getContext("2d").drawImage(img, 0, 0)
+      pdf.addImage(canvas.toDataURL("image/png"), "PNG", outerX + 18, outerY + 29, 82, 82)
+    } catch {
+      // ignore if logo fails to load offline
+    }
+
+    const headerCenterX = outerX + 106 + (outerW - 124) / 2
+    pdf.setTextColor(16, 50, 90)
+    pdf.setFont("helvetica", "bold")
+    pdf.setFontSize(18)
+    pdf.text("HELPING HANDS FOUNDATION", headerCenterX, outerY + 42, { align: "center" })
+
+    pdf.setTextColor(31, 106, 59)
+    pdf.setFont("helvetica", "bold")
+    pdf.setFontSize(8.8)
+    pdf.text("Together We Help  |  Together We Heal  |  Together We Hope", headerCenterX, outerY + 56, { align: "center" })
+
+    pdf.setDrawColor(209, 213, 219)
+    pdf.setLineWidth(0.5)
+    pdf.line(outerX + 114, outerY + 62, outerX + outerW - 22, outerY + 62)
+
+    pdf.setTextColor(75, 85, 99)
+    pdf.setFont("helvetica", "normal")
+    pdf.setFontSize(8.5)
+    pdf.text("H.No: 4-187/4, Ambabhavani Pet, Gowli Pet, Adoni - 518301", headerCenterX, outerY + 73, { align: "center" })
+    pdf.text("Adoni Mandal, Kurnool District, Andhra Pradesh", headerCenterX, outerY + 84, { align: "center" })
+    pdf.text("Mobile: 7799373766  |  Email: helpinghandsffoundation@gmail.com", headerCenterX, outerY + 95, { align: "center" })
+
+    pdf.setFillColor(232, 239, 247)
+    pdf.roundedRect(outerX + 114, outerY + 100, outerW - 136, 22, 4, 4, "F")
+    pdf.setTextColor(16, 50, 90)
+    pdf.setFont("helvetica", "bold")
+    pdf.setFontSize(8)
+    pdf.text("NGO ID: AP/00059166   |   PAN: AADTH6132R", headerCenterX, outerY + 109, { align: "center" })
+    pdf.text("12A URN: AADTH6132RE2026101   |   80G URN: AADTH6132RF2026102", headerCenterX, outerY + 119, { align: "center" })
+
+    pdf.setDrawColor(197, 155, 39)
+    pdf.setLineWidth(1)
+    pdf.line(outerX + 14, outerY + 126, outerX + outerW - 14, outerY + 126)
+
+    pdf.setFillColor(16, 50, 90)
+    pdf.roundedRect((pageW - 320) / 2, outerY + 134, 320, 26, 13, 13, "F")
+    pdf.setTextColor(255, 255, 255)
+    pdf.setFontSize(13)
+    pdf.text("DONATION RECEIPT", pageW / 2, outerY + 151, { align: "center" })
+
+    pdf.setTextColor(31, 106, 59)
+    pdf.setFont("helvetica", "normal")
+    pdf.setFontSize(8.5)
+    pdf.text("Acknowledgement of a voluntary charitable contribution", pageW / 2, outerY + 171, { align: "center" })
+
+    const receiptDate = new Date(donor.date || donor.created_at || Date.now()).toLocaleDateString("en-IN")
+    const amountNum = parseInt(donor.amount || 0, 10)
+    const toIndianWords = (num) => {
+      const n = Math.floor(Number(num) || 0)
+      if (n === 0) return "Zero"
+      const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"]
+      const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"]
+      const two = (v) => (v < 20 ? ones[v] : tens[Math.floor(v / 10)] + (v % 10 ? " " + ones[v % 10] : ""))
+      const three = (v) => (v === 0 ? "" : v < 100 ? two(v) : ones[Math.floor(v / 100)] + " Hundred" + (v % 100 ? " " + two(v % 100) : ""))
+      const parts = []
+      const cr = Math.floor(n / 10000000)
+      const lk = Math.floor((n % 10000000) / 100000)
+      const th = Math.floor((n % 100000) / 1000)
+      const rest = n % 1000
+      if (cr) parts.push(`${three(cr)} Crore`)
+      if (lk) parts.push(`${two(lk)} Lakh`)
+      if (th) parts.push(`${two(th)} Thousand`)
+      if (rest) parts.push(three(rest))
+      return parts.join(" ").trim()
+    }
+
+    // Receipt No. & Date row
+    const metaY = outerY + 184
+    pdf.setTextColor(16, 50, 90)
+    pdf.setFont("helvetica", "bold")
+    pdf.setFontSize(9.5)
+    pdf.text("Receipt No.", outerX + 22, metaY + 14)
+    pdf.setFillColor(232, 239, 247)
+    pdf.rect(outerX + 95, metaY, 160, 20, "F")
+    pdf.setTextColor(31, 41, 55)
+    pdf.text(String(donor.txn_id || donor.id || "—"), outerX + 102, metaY + 14, { maxWidth: 146 })
+
+    pdf.setTextColor(16, 50, 90)
+    pdf.text("Date", outerX + 275, metaY + 14)
+    pdf.setFillColor(244, 245, 247)
+    pdf.rect(outerX + 310, metaY, outerW - 332, 20, "F")
+    pdf.setTextColor(31, 41, 55)
+    pdf.setFont("helvetica", "normal")
+    pdf.text(receiptDate, outerX + 318, metaY + 14)
+
+    // DONOR & DONATION DETAILS banner
+    const bannerY = metaY + 32
+    pdf.setFillColor(233, 243, 236)
+    pdf.roundedRect(outerX + 22, bannerY, outerW - 44, 22, 3, 3, "F")
+    pdf.setTextColor(31, 106, 59)
+    pdf.setFont("helvetica", "bold")
+    pdf.setFontSize(9.5)
+    pdf.text("DONOR & DONATION DETAILS", outerX + 32, bannerY + 14)
+
+    const rows = [
+      ["Received From", donor.name || "—"],
+      ["Mobile Number", donor.phone || "—"],
+      ["Address", donor.address || "—"],
+      ["PAN (optional)", donor.pan_number || "—"],
+      ["Amount Received (INR)", `Rs. ${amountNum.toLocaleString("en-IN")}/-`],
+      ["Amount in Words", `${toIndianWords(amountNum)} Rupees Only`],
+      ["Purpose of Donation", donor.campaign_name || donor.campaign || donor.designation || "General Donation"],
+      ["Payment Mode", donor.payment_method || "Online"],
+      ["Transaction / Cheque No.", donor.txn_id || "—"],
+    ]
+
+    let y = bannerY + 34
+    rows.forEach(([label, val]) => {
+      pdf.setTextColor(16, 50, 90)
+      pdf.setFont("helvetica", "bold")
+      pdf.setFontSize(9.5)
+      pdf.text(label, outerX + 22, y + 15)
+
+      pdf.setFillColor(244, 245, 247)
+      pdf.rect(outerX + 185, y, outerW - 207, 22, "F")
+      pdf.setTextColor(31, 41, 55)
+      pdf.setFont("helvetica", "normal")
+      pdf.text(String(val), outerX + 195, y + 15, { maxWidth: outerW - 225 })
+      y += 30
+    })
+
+    // Declaration box (anchored cleanly above the signatory/stamp block)
+    const declY = outerY + outerH - 172
+    pdf.setFillColor(247, 248, 250)
+    pdf.setDrawColor(209, 213, 219)
+    pdf.setLineWidth(0.8)
+    pdf.roundedRect(outerX + 22, declY, outerW - 44, 48, 5, 5, "FD")
+
+    pdf.setTextColor(31, 106, 59)
+    pdf.setFont("helvetica", "bold")
+    pdf.setFontSize(9.5)
+    pdf.text("DECLARATION", pageW / 2, declY + 15, { align: "center" })
+
+    pdf.setTextColor(75, 85, 99)
+    pdf.setFont("helvetica", "normal")
+    pdf.setFontSize(8.2)
+    pdf.text(
+      "Received with thanks as a voluntary contribution towards the charitable\nand community welfare activities of Helping Hands Foundation.",
+      pageW / 2,
+      declY + 28,
+      { align: "center" }
+    )
+
+    // Thank you & Signatory + Stamp (anchored near bottom above footer)
+    const sigY = outerY + outerH - 110
+    pdf.setTextColor(31, 106, 59)
+    pdf.setFont("helvetica", "bold")
+    pdf.setFontSize(10)
+    pdf.text("Thank you for your generous support!", outerX + 22, sigY + 22)
+
+    pdf.setTextColor(75, 85, 99)
+    pdf.setFont("helvetica", "normal")
+    pdf.setFontSize(8.2)
+    pdf.text("Together, we can make a difference.", outerX + 22, sigY + 36)
+
+    // Circular ADONI stamp (text fitted inside inner circle)
+    const stampX = outerX + outerW - 180
+    const stampY = sigY + 26
+    pdf.setDrawColor(31, 78, 140)
+    pdf.setLineWidth(1.4)
+    pdf.circle(stampX, stampY, 27, "S")
+    pdf.setLineWidth(0.6)
+    pdf.circle(stampX, stampY, 22, "S")
+    pdf.setTextColor(31, 78, 140)
+    pdf.setFont("helvetica", "bold")
+    pdf.setFontSize(4.2)
+    pdf.text("HELPING HANDS\nFOUNDATION", stampX, stampY - 12, { align: "center", maxWidth: 34 })
+    pdf.setFontSize(8)
+    pdf.text("ADONI", stampX, stampY + 3, { align: "center" })
+    pdf.setFontSize(3.8)
+    pdf.text("518301-KURNOOL\nDIST-A.P.", stampX, stampY + 11, { align: "center", maxWidth: 34 })
+
+    // Signatory
+    const signCenterX = outerX + outerW - 78
+    pdf.setTextColor(31, 78, 140)
+    pdf.setFont("helvetica", "italic")
+    pdf.setFontSize(11)
+    pdf.text("A M Praveen Kumar", signCenterX, sigY + 14, { align: "center" })
+    pdf.setDrawColor(31, 78, 140)
+    pdf.setLineWidth(0.6)
+    pdf.line(signCenterX - 50, sigY + 18, signCenterX + 50, sigY + 18)
+
+    pdf.setTextColor(16, 50, 90)
+    pdf.setFont("helvetica", "bold")
+    pdf.setFontSize(9)
+    pdf.text("A M PRAVEEN KUMAR", signCenterX, sigY + 30, { align: "center" })
+    pdf.setTextColor(75, 85, 99)
+    pdf.setFont("helvetica", "normal")
+    pdf.setFontSize(7.5)
+    pdf.text("Founder & President", signCenterX, sigY + 41, { align: "center" })
+    pdf.text("Authorised Signatory", signCenterX, sigY + 51, { align: "center" })
+
+    // Bottom navy footer bar inset cleanly inside gold border
+    pdf.setFillColor(16, 50, 90)
+    pdf.roundedRect(outerX + 10, outerY + outerH - 30, outerW - 20, 22, 6, 6, "F")
+    pdf.setTextColor(255, 255, 255)
+    pdf.setFont("helvetica", "bold")
+    pdf.setFontSize(8.5)
+    pdf.text("HELPING HANDS FOUNDATION  |  www.helpinghandsfoundation1.org", pageW / 2, outerY + outerH - 16, { align: "center" })
+
+    pdf.save(filename)
+  }
 
   // Ensure amount is parsed as integer for the sum
   const totalRaised = donors.filter((d) => d.status === "success").reduce((s, d) => s + parseInt(d.amount || 0, 10), 0)
@@ -92,7 +355,7 @@ export default function AdminDonors() {
           <table className="w-full text-left">
             <thead>
               <tr className="border-b border-border bg-muted/40">
-                {["Donor", "Campaign", "Amount", "Txn ID", "Date", "Status"].map((h) => (
+                {["Donor", "Campaign", "Amount", "Txn ID", "Date", "Status", "Receipt"].map((h) => (
                   <th key={h} className="px-3 py-2.5 text-[8px] font-bold uppercase tracking-wider text-muted-foreground sm:px-5 sm:py-3 sm:text-xs">
                     {h}
                   </th>
@@ -101,9 +364,9 @@ export default function AdminDonors() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={6} className="px-5 py-8 text-center text-sm text-muted-foreground">Loading donors...</td></tr>
+                <tr><td colSpan={7} className="px-5 py-8 text-center text-sm text-muted-foreground">Loading donors...</td></tr>
               ) : filtered.length === 0 ? (
-                <tr><td colSpan={6} className="px-5 py-8 text-center text-sm text-muted-foreground">No donors found.</td></tr>
+                <tr><td colSpan={7} className="px-5 py-8 text-center text-sm text-muted-foreground">No donors found.</td></tr>
               ) : filtered.map((d, i) => (
                 <tr 
                   key={d.id} 
@@ -134,6 +397,15 @@ export default function AdminDonors() {
                       {d.status}
                     </span>
                   </td>
+                  <td className="px-3 py-2.5 sm:px-5 sm:py-3">
+                    <button
+                      type="button"
+                      onClick={(e) => handleDownloadReceipt(e, d)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-[8px] font-semibold text-primary transition hover:border-teal hover:text-teal sm:text-xs"
+                    >
+                      <FileText className="size-3" /> Receipt
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -146,7 +418,16 @@ export default function AdminDonors() {
             <button onClick={() => setSelectedDonor(null)} className="absolute right-4 top-4 grid size-8 place-items-center rounded-full bg-muted text-muted-foreground hover:bg-primary hover:text-white transition">
               <X className="size-4" />
             </button>
-            <h3 className="mb-6 font-heading text-xl font-extrabold text-primary">Donor Details</h3>
+            <div className="mb-6 flex items-center justify-between gap-3 pr-10">
+              <h3 className="font-heading text-xl font-extrabold text-primary">Donor Details</h3>
+              <button
+                type="button"
+                onClick={(e) => handleDownloadReceipt(e, selectedDonor)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-teal px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#065f69]"
+              >
+                <Download className="size-3.5" /> Download Receipt
+              </button>
+            </div>
             
             <div className="grid gap-6 sm:grid-cols-2">
               <div className="space-y-4">

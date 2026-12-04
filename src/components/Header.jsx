@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { NavLink, useLocation } from "react-router-dom"
 import { Menu, X, ChevronDown, Zap, Phone, Heart, LogIn, UserRound } from "lucide-react"
 import { useApp } from "../context/AppContext"
+import { getActiveLogo, handleLogoError } from "../lib/logo"
 
 const NAV_LINKS = [
   { label: "Home", to: "/" },
@@ -26,7 +27,6 @@ const NAV_LINKS = [
   { label: "Contact", to: "/contact" }
 ]
 
-const LOGO_URL = "https://res.cloudinary.com/dwmjz9csc/image/upload/v1786889497/9ec8064b-61d9-4e70-897d-4790e9ea2cdf-removebg-preview_ogtw6d.png"
 const NEWS_ITEMS = ["Helping communities. Creating hope.", "Volunteer with Helping Hands and make an impact.", "Every contribution helps us reach another family in need."]
 const SOCIAL_LINKS = [
   { label: "Facebook", type: "facebook", href: "https://www.facebook.com/share/1BxmkxsXcT/" },
@@ -98,7 +98,7 @@ export default function Header() {
   const { globalSettings } = useApp()
 
   const s = globalSettings || {}
-  const activeLogo = s.headerLogoUrl || LOGO_URL
+  const activeLogo = getActiveLogo(s.headerLogoUrl)
   const phonePrimary = s.contactPhonePrimary || "+91 77993 73766"
 
   useEffect(() => { setMobileOpen(false); setMobileDropdown(null); setMobileNested(false) }, [pathname])
@@ -123,7 +123,7 @@ export default function Header() {
     <header className={`sticky top-0 z-[100] w-full max-w-full border-b border-border bg-card/95 backdrop-blur-md transition-shadow ${scrolled ? "shadow-md" : ""}`}>
       <div className="flex h-[68px] w-full min-w-0 items-center justify-between gap-1 px-2 sm:h-[82px] sm:gap-2 sm:px-5 lg:h-[97px] lg:px-6">
         <button type="button" onClick={() => setMobileOpen(v => !v)} aria-label="Toggle navigation" className="order-first grid size-9 shrink-0 place-items-center rounded-xl text-teal lg:hidden"><span className="relative size-5"><Menu className={`absolute inset-0 size-5 ${mobileOpen ? "opacity-0" : "opacity-100"}`} /><X className={`absolute inset-0 size-5 ${mobileOpen ? "opacity-100" : "opacity-0"}`} /></span></button>
-        <NavLink to="/" className="group flex min-w-0 max-w-[calc(100%-175px)] shrink items-center gap-1 sm:max-w-none sm:gap-3"><span className="grid size-12 shrink-0 place-items-center sm:size-18 lg:size-24"><img src={activeLogo} alt={s.siteTitle || "Helping Hands Foundation"} className="size-10 object-contain sm:size-16 lg:size-21" /></span><span className="min-w-0 leading-none"><span className="block truncate font-heading text-[9px] font-extrabold text-primary sm:text-[14px] lg:text-[16px]">{s.siteTitle || "HELPING HANDS"}</span><span className="mt-1 block truncate text-[5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-[9px] lg:text-[10px]">{s.siteSubtitle || "Foundation"}</span></span></NavLink>
+        <NavLink to="/" className="group flex min-w-0 max-w-[calc(100%-175px)] shrink items-center gap-1 sm:max-w-none sm:gap-3"><span className="grid size-12 shrink-0 place-items-center sm:size-18 lg:size-24"><img src={activeLogo} onError={handleLogoError} alt={s.siteTitle || "Helping Hands Foundation"} className="size-10 object-contain sm:size-16 lg:size-21" /></span><span className="min-w-0 leading-none"><span className="block truncate font-heading text-[9px] font-extrabold text-primary sm:text-[14px] lg:text-[16px]">{s.siteTitle || "HELPING HANDS"}</span><span className="mt-1 block truncate text-[5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-[9px] lg:text-[10px]">{s.siteSubtitle || "Foundation"}</span></span></NavLink>
         <nav className="hidden min-w-0 items-center gap-5 xl:gap-7 lg:flex" aria-label="Primary">{NAV_LINKS.map(link => link.dropdown ? <Dropdown key={link.to} link={link} /> : <NavLink key={link.to} to={link.to} className={({ isActive }) => `whitespace-nowrap text-sm font-semibold ${isActive ? "text-teal" : "text-primary hover:text-teal"}`}>{link.label}</NavLink>)}</nav>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2"><LoginDropdown onNavigate={() => setMobileOpen(false)} /><NavLink to="/donate" aria-label="Donate" title="Donate" className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full bg-[#ff9700] px-2.5 py-2 text-white shadow-sm transition hover:bg-[#f28c00] sm:gap-1.5 sm:px-4 sm:py-2.5"><Heart className="size-4 fill-current sm:size-5" /><span className="hidden sm:inline text-sm font-extrabold">Donate</span></NavLink></div>
       </div>

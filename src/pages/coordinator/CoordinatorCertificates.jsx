@@ -5,6 +5,7 @@ import toast from "react-hot-toast"
 import { jsPDF } from "jspdf"
 import html2canvas from "html2canvas"
 import { useApp } from "../../context/AppContext"
+import { getActiveLogo, handleLogoError } from "../../lib/logo"
 
 export default function CoordinatorCertificates() {
   const [coordinator, setCoordinator] = useState(null)
@@ -15,7 +16,7 @@ export default function CoordinatorCertificates() {
   const { globalSettings } = useApp()
   
   const s = globalSettings || {}
-  const activeLogo = s.headerLogoUrl || "https://res.cloudinary.com/dwmjz9csc/image/upload/v1786889497/9ec8064b-61d9-4e70-897d-4790e9ea2cdf-removebg-preview_ogtw6d.png?notaint=1"
+  const activeLogo = getActiveLogo(s.headerLogoUrl, { corsSafe: true })
   const siteTitle = s.siteTitle || "Helping Hands Foundation"
 
   useEffect(() => {
@@ -152,7 +153,7 @@ export default function CoordinatorCertificates() {
 
             {/* Header */}
             <div className="flex items-center justify-center mb-6">
-              <img src={activeLogo} crossOrigin="anonymous" alt="Logo" className="h-24 object-contain" />
+              <img src={activeLogo} onError={(e) => handleLogoError(e, { corsSafe: true })} crossOrigin="anonymous" alt="Logo" className="h-24 object-contain" />
             </div>
 
             <h2 className="text-5xl italic mb-6" style={{ color: "#1f2937", fontFamily: "'Playfair Display', serif", fontWeight: 700 }}>Certificate of Appreciation</h2>

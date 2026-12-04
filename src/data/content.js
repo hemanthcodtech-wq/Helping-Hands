@@ -2,7 +2,7 @@ export const hero = {
   title: "Together, We Can Change Lives",
   subtitle:
     "Providing education, healthcare, food assistance and emergency support to underprivileged communities across India.",
-  image: "/images/hero-girl.png",
+  image: "/images/hero.png",
 }
 
 export const stats = [

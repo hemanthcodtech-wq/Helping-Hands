@@ -50,6 +50,80 @@ export function AppProvider({ children }) {
     return localStorage.getItem('isAdminLoggedIn') === 'true'
   })
 
+  const applyGlobalSettings = (s) => {
+    setGlobalSettings(s)
+
+    // Apply SEO Tags
+    if (s.metaTitle) document.title = s.metaTitle
+
+    let metaDesc = document.querySelector('meta[name="description"]')
+    if (!metaDesc) { metaDesc = document.createElement('meta'); metaDesc.name = 'description'; document.head.appendChild(metaDesc) }
+    if (s.metaDescription) metaDesc.content = s.metaDescription
+
+    let metaKeywords = document.querySelector('meta[name="keywords"]')
+    if (!metaKeywords) { metaKeywords = document.createElement('meta'); metaKeywords.name = 'keywords'; document.head.appendChild(metaKeywords) }
+    if (s.metaKeywords) metaKeywords.content = s.metaKeywords
+
+    let metaAuthor = document.querySelector('meta[name="author"]')
+    if (!metaAuthor) { metaAuthor = document.createElement('meta'); metaAuthor.name = 'author'; document.head.appendChild(metaAuthor) }
+    if (s.metaAuthor) metaAuthor.content = s.metaAuthor
+
+    // Apply Favicon
+    if (s.faviconUrl) {
+      let link = document.querySelector("link[rel~='icon']")
+      if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link) }
+      link.href = s.faviconUrl
+    }
+
+    // Inject Scripts (Dangerous HTML)
+    if (s.googleAnalyticsCode && !document.getElementById('ga-script-injected')) {
+      const div = document.createElement('div')
+      div.id = 'ga-script-injected'
+      div.innerHTML = s.googleAnalyticsCode
+      Array.from(div.querySelectorAll('script')).forEach(oldScript => {
+        const newScript = document.createElement('script')
+        Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value))
+        newScript.appendChild(document.createTextNode(oldScript.innerHTML))
+        document.head.appendChild(newScript)
+      })
+    }
+
+    if (s.facebookPixelCode && !document.getElementById('fb-script-injected')) {
+      const div = document.createElement('div')
+      div.id = 'fb-script-injected'
+      div.innerHTML = s.facebookPixelCode
+      Array.from(div.querySelectorAll('script')).forEach(oldScript => {
+        const newScript = document.createElement('script')
+        Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value))
+        newScript.appendChild(document.createTextNode(oldScript.innerHTML))
+        document.head.appendChild(newScript)
+      })
+    }
+
+    // Google Site Verification Tag
+    if (s.googleSearchConsoleVerification && !document.querySelector('meta[name="google-site-verification"]')) {
+      const div = document.createElement('div')
+      div.innerHTML = s.googleSearchConsoleVerification
+      const metaTag = div.querySelector('meta')
+      if (metaTag) document.head.appendChild(metaTag)
+    }
+
+    // Generate simple Web App Manifest dynamically if PWA enabled
+    if (s.pwaEnable) {
+      let manifestLink = document.querySelector('link[rel="manifest"]')
+      if (!manifestLink) { manifestLink = document.createElement('link'); manifestLink.rel = 'manifest'; document.head.appendChild(manifestLink) }
+      const manifestData = {
+        name: s.pwaAppName || s.siteTitle,
+        short_name: s.pwaShortName || s.siteTitle,
+        start_url: "/",
+        display: "standalone",
+        icons: s.pwaIconUrl ? [{ src: s.pwaIconUrl, sizes: "512x512", type: "image/png" }] : []
+      }
+      const blob = new Blob([JSON.stringify(manifestData)], { type: 'application/json' })
+      manifestLink.href = URL.createObjectURL(blob)
+    }
+  }
+
   useEffect(() => {
     const fetchAndApplySettings = async () => {
       try {
@@ -66,78 +140,7 @@ export function AppProvider({ children }) {
         }
 
         if (data.success && data.settings) {
-          setGlobalSettings(data.settings)
-          const s = data.settings
-
-          // Apply SEO Tags
-          if (s.metaTitle) document.title = s.metaTitle
-          
-          let metaDesc = document.querySelector('meta[name="description"]')
-          if (!metaDesc) { metaDesc = document.createElement('meta'); metaDesc.name = 'description'; document.head.appendChild(metaDesc) }
-          if (s.metaDescription) metaDesc.content = s.metaDescription
-
-          let metaKeywords = document.querySelector('meta[name="keywords"]')
-          if (!metaKeywords) { metaKeywords = document.createElement('meta'); metaKeywords.name = 'keywords'; document.head.appendChild(metaKeywords) }
-          if (s.metaKeywords) metaKeywords.content = s.metaKeywords
-
-          let metaAuthor = document.querySelector('meta[name="author"]')
-          if (!metaAuthor) { metaAuthor = document.createElement('meta'); metaAuthor.name = 'author'; document.head.appendChild(metaAuthor) }
-          if (s.metaAuthor) metaAuthor.content = s.metaAuthor
-
-          // Apply Favicon
-          if (s.faviconUrl) {
-            let link = document.querySelector("link[rel~='icon']")
-            if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link) }
-            link.href = s.faviconUrl
-          }
-
-          // Inject Scripts (Dangerous HTML)
-          if (s.googleAnalyticsCode && !document.getElementById('ga-script-injected')) {
-            const div = document.createElement('div')
-            div.id = 'ga-script-injected'
-            div.innerHTML = s.googleAnalyticsCode
-            Array.from(div.querySelectorAll('script')).forEach(oldScript => {
-              const newScript = document.createElement('script')
-              Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value))
-              newScript.appendChild(document.createTextNode(oldScript.innerHTML))
-              document.head.appendChild(newScript)
-            })
-          }
-
-          if (s.facebookPixelCode && !document.getElementById('fb-script-injected')) {
-            const div = document.createElement('div')
-            div.id = 'fb-script-injected'
-            div.innerHTML = s.facebookPixelCode
-            Array.from(div.querySelectorAll('script')).forEach(oldScript => {
-              const newScript = document.createElement('script')
-              Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value))
-              newScript.appendChild(document.createTextNode(oldScript.innerHTML))
-              document.head.appendChild(newScript)
-            })
-          }
-
-          // Google Site Verification Tag
-          if (s.googleSearchConsoleVerification) {
-            const div = document.createElement('div')
-            div.innerHTML = s.googleSearchConsoleVerification
-            const metaTag = div.querySelector('meta')
-            if (metaTag) document.head.appendChild(metaTag)
-          }
-
-          // Generate simple Web App Manifest dynamically if PWA enabled
-          if (s.pwaEnable) {
-            let manifestLink = document.querySelector('link[rel="manifest"]')
-            if (!manifestLink) { manifestLink = document.createElement('link'); manifestLink.rel = 'manifest'; document.head.appendChild(manifestLink) }
-            const manifestData = {
-              name: s.pwaAppName || s.siteTitle,
-              short_name: s.pwaShortName || s.siteTitle,
-              start_url: "/",
-              display: "standalone",
-              icons: s.pwaIconUrl ? [{ src: s.pwaIconUrl, sizes: "512x512", type: "image/png" }] : []
-            }
-            const blob = new Blob([JSON.stringify(manifestData)], { type: 'application/json' })
-            manifestLink.href = URL.createObjectURL(blob)
-          }
+          applyGlobalSettings(data.settings)
         }
       } catch (err) {
         console.error("Failed to fetch global settings:", err)
@@ -270,7 +273,7 @@ export function AppProvider({ children }) {
 
   return (
     <AppContext.Provider value={{
-      globalSettings, bankAccounts, donors, volunteers, galleryImgs, volunteerUpdates, loggedInVolunteer, loggedInMember,
+      globalSettings, updateGlobalSettings: applyGlobalSettings, bankAccounts, donors, volunteers, galleryImgs, volunteerUpdates, loggedInVolunteer, loggedInMember,
       volunteerActivities, volunteerCampaigns, volunteerPrograms, volunteerCertificates,
       addDonor, updateVolunteerStatus, addVolunteer,
       addVolunteerUpdate, deleteVolunteerUpdate,
