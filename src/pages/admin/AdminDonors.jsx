@@ -266,10 +266,29 @@ export default function AdminDonors() {
 
     // Signatory
     const signCenterX = outerX + outerW - 78
-    pdf.setTextColor(31, 78, 140)
-    pdf.setFont("helvetica", "italic")
-    pdf.setFontSize(11)
-    pdf.text("A M Praveen Kumar", signCenterX, sigY + 14, { align: "center" })
+    let signDrawn = false
+    try {
+      const signImg = await new Promise((resolve, reject) => {
+        const image = new Image()
+        image.onload = () => resolve(image)
+        image.onerror = reject
+        image.src = "/images/sign.png"
+      })
+      const signCanvas = document.createElement("canvas")
+      signCanvas.width = signImg.naturalWidth || 300
+      signCanvas.height = signImg.naturalHeight || 100
+      signCanvas.getContext("2d").drawImage(signImg, 0, 0)
+      pdf.addImage(signCanvas.toDataURL("image/png"), "PNG", signCenterX - 42, sigY - 8, 84, 24)
+      signDrawn = true
+    } catch {
+      // fallback to text if sign.png fails to load
+    }
+    if (!signDrawn) {
+      pdf.setTextColor(31, 78, 140)
+      pdf.setFont("helvetica", "italic")
+      pdf.setFontSize(11)
+      pdf.text("A M Praveen Kumar", signCenterX, sigY + 14, { align: "center" })
+    }
     pdf.setDrawColor(31, 78, 140)
     pdf.setLineWidth(0.6)
     pdf.line(signCenterX - 50, sigY + 18, signCenterX + 50, sigY + 18)

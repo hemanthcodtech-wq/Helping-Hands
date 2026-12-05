@@ -344,8 +344,8 @@ export default function AdminCertificates() {
                   </div>
                   
                   <div style={{ width: "192px", margin: "0 auto" }}>
-                    <div style={{ height: "40px", paddingTop: "8px", paddingBottom: "4px", width: "full", textAlign: "center" }}>
-                      <span className="text-4xl" style={{ color: "#1f2937", fontFamily: "'Dancing Script', cursive", fontWeight: 700 }}>{s.authorizedSignatoryName ? s.authorizedSignatoryName.charAt(0) + "..." : "H.H.F."}</span>
+                    <div style={{ height: "44px", display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: "4px", width: "100%" }}>
+                      <img src="/images/sign.png" alt="Authorized Signature" className="h-10 object-contain" />
                     </div>
                     <div style={{ display: "inline-block", width: "100%", height: "1px", backgroundColor: "#1f2937", marginBottom: "8px" }}></div>
                     <div style={{ textAlign: "center" }}>
@@ -473,8 +473,8 @@ export default function AdminCertificates() {
                     </svg>
 
                     <div className="w-44 text-center">
-                      <div className="pb-0.5 text-xl" style={{ color: "#1F4E8C", fontFamily: "'Dancing Script', cursive", fontWeight: 700 }}>
-                        {s.authorizedSignatoryName || "A M Praveen Kumar"}
+                      <div className="flex h-11 items-end justify-center pb-1">
+                        <img src="/images/sign.png" alt="Authorized Signature" className="h-10 object-contain" />
                       </div>
                       <div className="mb-1 h-[1px] w-full" style={{ backgroundColor: "#9ca3af" }}></div>
                       <p className="text-[11px] font-extrabold uppercase" style={{ color: "#10325A" }}>{s.authorizedSignatoryName || "A M PRAVEEN KUMAR"}</p>

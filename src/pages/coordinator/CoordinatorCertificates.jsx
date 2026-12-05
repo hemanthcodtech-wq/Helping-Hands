@@ -201,8 +201,8 @@ export default function CoordinatorCertificates() {
             </div>
             
             <div style={{ width: "192px", margin: "0 auto" }}>
-              <div style={{ height: "40px", paddingTop: "8px", paddingBottom: "4px", width: "full", textAlign: "center" }}>
-                <span className="text-4xl" style={{ color: "#1f2937", fontFamily: "'Dancing Script', cursive", fontWeight: 700 }}>{s.authorizedSignatoryName ? s.authorizedSignatoryName.charAt(0) + "..." : "H.H.F."}</span>
+              <div style={{ height: "44px", display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: "4px", width: "100%" }}>
+                <img src="/images/sign.png" alt="Authorized Signature" className="h-10 object-contain" />
               </div>
               <div style={{ display: "inline-block", width: "100%", height: "1px", backgroundColor: "#1f2937", marginBottom: "8px" }}></div>
               <div style={{ textAlign: "center" }}>
